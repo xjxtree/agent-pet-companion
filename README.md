@@ -51,6 +51,8 @@ On first launch, choose `星雾团子`, `Bytebud 字节芽`, or `桃蕾`. After 
 
 Agent Connections is organized by Agent and session, so you do not need to configure every project directory. The App manages only the connection components it installed and leaves custom configuration it cannot safely attribute untouched.
 
+After updating an Agent, open Agent Connections and press **⌘R** to check all five connections. On macOS 27 or later, you can also pull down at the top of the page to run the same check.
+
 ## Create your own pet
 
 In **AI Pet Maker**, describe the appearance, style, and important traits you want to keep. The App uses locally available Codex capabilities, with GPT-6 Astra as the default model, to create a new pet or edit an existing one.

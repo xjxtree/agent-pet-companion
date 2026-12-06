@@ -100,6 +100,12 @@ final class ConnectionsModel: ObservableObject {
         launch(.init(kind: .check, sources: AgentSource.allCases))
     }
 
+    func refreshAll() async {
+        checkAll()
+        guard operationState.runningOperation == .init(kind: .check, sources: AgentSource.allCases) else { return }
+        await operationTask?.value
+    }
+
     func sendTestEvent(_ source: AgentSource) {
         launch(.init(kind: .test, sources: [source]))
     }
