@@ -827,6 +827,11 @@ struct AgentConnectionsView: View {
                 alignment: .topLeading
             )
             .padding(24)
+            .background {
+                if #available(macOS 27.0, *) {
+                    ConnectionRefreshControl { await model.refreshAll() }
+                }
+            }
         }
         .accessibilityIdentifier("connections.root")
         .confirmationDialog(
@@ -923,6 +928,7 @@ struct AgentConnectionsView: View {
                 : .connectionsBusyHint
         ))
         .accessibilityIdentifier("connections.primary.check-all")
+        .keyboardShortcut("r", modifiers: .command)
     }
 
     private var manageableStatuses: [AgentConnectionStatus] {
