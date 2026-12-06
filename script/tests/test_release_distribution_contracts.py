@@ -846,6 +846,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("Prepare pinned Python validation environment", self.build)
+        self.assertIn('python-version: "3.13"', self.build)
         self.assertIn("Pillow==11.3.0", self.build)
         self.assertIn('>>"$GITHUB_PATH"', self.build)
         self.assertIn("Reuse exact main source proof", self.prepare)
@@ -1230,6 +1231,7 @@ class CIWorkflowContractTests(unittest.TestCase):
         source = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertIn("Prepare pinned Python validation environment", source)
         self.assertIn("needs.scope.outputs.producer == '1'", source)
+        self.assertIn('python-version: "3.13"', source)
         self.assertIn("Pillow==11.3.0", source)
         self.assertIn('features.check("webp_anim")', source)
         self.assertNotIn(
