@@ -30,6 +30,8 @@ The previous release baseline is the current latest stable GitHub Release, not m
 
 ## Prerequisites and gates / 环境与门禁
 
+GitHub's packaged App CI and Release builds set up Python 3.13 for the pinned Pillow 11.3.0 wheel. Both macOS architectures have wheels for that interpreter. / GitHub 的 App 打包验证与 Release 构建使用 Python 3.13，以安装固定版本的 Pillow 11.3.0。两个 macOS 架构均提供对应的 wheel。
+
 Build hosts need Apple Swift 6.2 or newer with the macOS 26 SDK or newer, the pinned Rust toolchain and both Apple targets, Python 3 with the pinned visual-validation dependencies, `rg`, `ditto`, `codesign`, `lipo`, `nm`, `otool`, and `shasum`. The App remains deployed to macOS 14: official App binaries must report `minos 14.0`, an SDK of at least 26, and weak-linked SwiftUI/AppKit Liquid Glass symbols. This lets one archive render native Liquid Glass on macOS 26 while running the authored system-material fallback on macOS 14 and 15. / 构建主机必须提供 Apple Swift 6.2+ 与 macOS 26+ SDK；App 的最低运行版本仍为 macOS 14。正式 App 二进制必须同时证明 `minos 14.0`、SDK 至少为 26，且 SwiftUI/AppKit Liquid Glass 符号保持弱链接，因此同一归档可在 macOS 26 呈现原生液态玻璃，并在 macOS 14、15 运行既定的系统材质回退。
 
 ```bash
