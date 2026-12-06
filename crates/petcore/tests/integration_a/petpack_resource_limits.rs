@@ -128,7 +128,7 @@ fn duplicate_logical_zip_frame_path_is_rejected() {
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for index in 0..input.len() {
         let mut entry = input.by_index(index).unwrap();
-        let name = entry.name().to_string();
+        let name = entry.name().unwrap().into_owned();
         if entry.is_dir() {
             writer.add_directory(name, options).unwrap();
             continue;
