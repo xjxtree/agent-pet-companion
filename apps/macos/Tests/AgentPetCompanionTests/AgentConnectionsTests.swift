@@ -1,10 +1,78 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
 @testable import AgentPetCompanion
 @testable import AgentPetCompanionCore
 
 @Suite
 struct AgentConnectionsTests {
+    @MainActor
+    @Test
+    func pullToRefreshJoinsAnExistingFullCheck() async {
+        let model = ConnectionsModel()
+        let release = AsyncStream<Void>.makeStream()
+        var requests: [String] = []
+        model.configure(
+            request: { method, _, _ in
+                requests.append(method)
+                for await _ in release.stream { break }
+                return []
+            },
+            operationIsAvailable: { true },
+            statusSink: { _ in },
+            failureSink: { _, _ in },
+            checkedSink: { _ in },
+            refreshAfterMutationFailure: {}
+        )
+        model.checkAll()
+        let finishRequest = Task { @MainActor in release.continuation.finish() }
+        await model.refreshAll()
+        await finishRequest.value
+        #expect(requests == ["connections.check"])
+        #expect(model.operationState.succeededOperation?.sources == AgentSource.allCases)
+    }
+
+#if compiler(>=6.4) && canImport(AppKit, _version: 2700)
+    @MainActor
+    @Test
+    func scrollViewInstallsAndEndsNativeRefresh() async throws {
+        guard #available(macOS 27.0, *) else { return }
+        var refreshes = 0
+        let host = NSHostingView(rootView: ScrollView {
+            Text("Agent connections").frame(height: 1000)
+                .background { ConnectionRefreshControl { refreshes += 1 } }
+        })
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 400),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.contentView = host
+        window.displayIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        func findScroll(in view: NSView) -> NSScrollView? {
+            (view as? NSScrollView) ?? view.subviews.lazy.compactMap { findScroll(in: $0) }.first
+        }
+        let scroll = try #require(findScroll(in: host))
+        for _ in 0..<100 where scroll.refreshController == nil { await Task.yield() }
+        let controller = try #require(scroll.refreshController)
+        let action = try #require(controller.action)
+        controller.beginRefreshing()
+        #expect(NSApp.sendAction(action, to: controller.target, from: controller))
+        for _ in 0..<100 where controller.isRefreshing { await Task.yield() }
+        #expect(refreshes == 1)
+        #expect(!controller.isRefreshing)
+        window.contentView = nil
+        #expect(controller.target == nil)
+        #expect(controller.action == nil)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        for _ in 0..<100 where scroll.refreshController?.target == nil { await Task.yield() }
+        let reattached = try #require(scroll.refreshController)
+        #expect(reattached.action == action)
+        #expect(reattached.target != nil)
+    }
+#endif
+
     @Test
     func pageKeepsTheFiveSupportedAgentsInProductOrder() {
         #expect(
