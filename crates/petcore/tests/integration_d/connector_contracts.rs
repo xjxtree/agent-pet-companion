@@ -1279,7 +1279,7 @@ fn versioned_templates_only_claim_supported_contracts() {
 
     let opencode =
         std::fs::read_to_string(root.join("plugins/opencode/agent-pet-companion.js.tpl")).unwrap();
-    assert!(opencode.contains("opencode-v1.18.4-events-v16"));
+    assert!(opencode.contains("opencode-v2.4.5-events-v17"));
     assert!(opencode.contains(
         "APC_OPENCODE_CONNECTOR_RELEASE_VERSION = \"__APC_CONNECTOR_RELEASE_VERSION__\""
     ));

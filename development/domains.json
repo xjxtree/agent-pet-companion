@@ -211,8 +211,13 @@
         {
           "id": "opencode-adapter",
           "paths": [
+            "crates/petcore/src/adapter_contracts.rs",
             "crates/petcore/src/connections/adapters/opencode.rs",
-            "plugins/opencode/**"
+            "crates/petcore/src/connections/capabilities.rs",
+            "crates/petcore/src/connections/manager.rs",
+            "crates/petcore/tests/integration_d/connector_contracts.rs",
+            "plugins/opencode/**",
+            "plugins/connector-privacy.test.mjs"
           ]
         },
         {

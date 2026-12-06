@@ -8,8 +8,13 @@ const require = createRequire(import.meta.url);
 const childProcess = require("node:child_process");
 
 async function importTemplate(relativePath, cacheKey = "default", testExports = []) {
-  let source = (await readFile(new URL(relativePath, import.meta.url), "utf8"))
-    .replace("__APC_CLI_JSON__", JSON.stringify("/unused/petcore-cli"));
+  const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+  let source = (await read(relativePath)).replace("__APC_CLI_JSON__", JSON.stringify("/unused/petcore-cli"));
+  if (relativePath === "./opencode/agent-pet-companion.js.tpl") {
+    const events = await read("./opencode/v2-events.json");
+    const setup = await read("./opencode/v2.js.tpl");
+    source += `\nconst v2Events = ${events};\n${setup}`;
+  }
   if (testExports.length > 0) {
     source += `\nexport { ${testExports.join(", ")} };\n`;
   }
@@ -550,10 +555,12 @@ test("Pi, OpenCode, and dsh expose bounded local activity without leaking host-p
     );
     assert.deepEqual(
       Object.keys(productionOpenCode),
-      ["AgentPetCompanion"],
-      "OpenCode treats every named export as a Plugin factory",
+      ["AgentPetCompanion", "default"],
+      "V1 and V2 each receive their supported entry point",
     );
 
+    assert.equal(productionOpenCode.default.server, productionOpenCode.AgentPetCompanion);
+    assert.equal(typeof productionOpenCode.default.setup, "function");
     const opencode = await importTemplate(
       "./opencode/agent-pet-companion.js.tpl",
       "test-inventory-exports",
@@ -564,7 +571,7 @@ test("Pi, OpenCode, and dsh expose bounded local activity without leaking host-p
         "boundedActivity",
       ],
     );
-    assert.equal(opencode.APC_OPENCODE_CONTRACT_VERSION, "opencode-v1.18.4-events-v16");
+    assert.equal(opencode.APC_OPENCODE_CONTRACT_VERSION, "opencode-v2.4.5-events-v17");
     assert.equal(opencode.APC_OPENCODE_PLUGIN_HOOK_INVENTORY.length, 21);
     assert.ok(opencode.APC_OPENCODE_PLUGIN_HOOK_INVENTORY.includes("tool.definition"));
     assert.ok(opencode.APC_OPENCODE_PLUGIN_HOOK_INVENTORY.includes("dispose"));

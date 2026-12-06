@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 const CLI_PATH = __APC_CLI_JSON__;
 const APC_OPENCODE_CONNECTOR_RELEASE_VERSION = "__APC_CONNECTOR_RELEASE_VERSION__";
-const APC_OPENCODE_CONTRACT_VERSION = "opencode-v1.18.4-events-v16";
+const APC_OPENCODE_CONTRACT_VERSION = "opencode-v2.4.5-events-v17";
 
 // OpenCode 1.18.0–1.18.4 plugin hooks. Agent Pet Companion implements only observation
 // hooks; configuration, auth, headers, and environment data are never modified
@@ -1185,6 +1185,33 @@ function compatibleEvent(event) {
   };
 }
 
+async function deliverObservedEvent(allowlisted, eventID) {
+  if (!allowlisted) return;
+  const normalized = {
+    ...allowlisted,
+    eventID: opaqueIdentity(eventID),
+  };
+  const disposition = sessionEventDisposition(normalized);
+  if (disposition === "drop") return;
+  const id = deliverySessionID(normalized);
+  if (disposition === "debounce") {
+    await scheduleStepCompletion(id, normalized);
+    return;
+  }
+  if (disposition === "idle") {
+    // OpenCode's generic event hook is fire-and-forget. Enqueue both
+    // records synchronously before the first await so completion cannot
+    // disappear when the host advances immediately after this callback.
+    const deliveries = [];
+    const finalMessage = pendingAssistantEvent(id);
+    if (finalMessage) deliveries.push(forward(finalMessage, { allowTerminalPrelude: true }));
+    deliveries.push(forward(normalized));
+    await Promise.all(deliveries);
+    return;
+  }
+  await forward(normalized);
+}
+
 export const AgentPetCompanion = async (context = {}) => {
   // Queue lineage discovery for the next task instead of entering the
   // in-process SDK from inside Plugin activation. Current OpenCode hosts wait
@@ -1199,30 +1226,7 @@ export const AgentPetCompanion = async (context = {}) => {
     event: async ({ event }) => {
       await sessionLineageReady;
       const allowlisted = compatibleEvent(event);
-      if (!allowlisted) return;
-      const normalized = {
-        ...allowlisted,
-        eventID: opaqueIdentity(event?.id),
-      };
-      const disposition = sessionEventDisposition(normalized);
-      if (disposition === "drop") return;
-      const id = deliverySessionID(normalized);
-      if (disposition === "debounce") {
-        await scheduleStepCompletion(id, normalized);
-        return;
-      }
-      if (disposition === "idle") {
-        // OpenCode's generic event hook is fire-and-forget. Enqueue both
-        // records synchronously before the first await so completion cannot
-        // disappear when the host advances immediately after this callback.
-        const deliveries = [];
-        const finalMessage = pendingAssistantEvent(id);
-        if (finalMessage) deliveries.push(forward(finalMessage, { allowTerminalPrelude: true }));
-        deliveries.push(forward(normalized));
-        await Promise.all(deliveries);
-        return;
-      }
-      await forward(normalized);
+      await deliverObservedEvent(allowlisted, event?.id);
     },
 
     dispose: async () => {
@@ -1339,14 +1343,16 @@ export const AgentPetCompanion = async (context = {}) => {
     },
   };
 
-  if (connectorProbe) {
-    await forward({
-      type: "connector.probe",
-      properties: {
-        sessionID: connectorProbeID ?? `apc-opencode-probe-${randomUUID()}`,
-        diagnostic: true,
-      },
-    });
-  }
+  if (connectorProbe && !process.env.APC_OPENCODE_PROBE_PATH) await sendProbe();
   return hooks;
 };
+
+function sendProbe() {
+  return forward({
+    type: "connector.probe",
+    properties: {
+      sessionID: connectorProbeID ?? `apc-opencode-probe-${randomUUID()}`,
+      diagnostic: true,
+    },
+  });
+}

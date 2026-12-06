@@ -1,7 +1,7 @@
 use super::manager::{
     CLAUDE_AUDITED_HOOK_EVENTS, CODEX_APP_SERVER_NOTIFICATION_EVENTS, CODEX_LOCAL_HOOK_EVENTS,
     DSH_AUDITED_EVENTS, OPENCODE_AUDITED_BUS_EVENTS, OPENCODE_AUDITED_PLUGIN_HOOKS,
-    PI_AUDITED_EVENTS,
+    OPENCODE_V2_EVENTS, PI_AUDITED_EVENTS,
 };
 use crate::adapter_contracts::{
     CLAUDE_HOOKS_CONTRACT_VERSION, CODEX_HOOKS_CONTRACT_VERSION, DSH_PLUGIN_CONTRACT_VERSION,
@@ -148,35 +148,41 @@ pub(super) fn capabilities_for_source(source: AgentSource) -> AgentConnectorCapa
             ..Default::default()
         },
         AgentSource::Opencode => {
+            let v2_events = OPENCODE_V2_EVENTS
+                .iter()
+                .map(|event| format!("V2 Event · {event}"));
             let audited_events = OPENCODE_AUDITED_PLUGIN_HOOKS
                 .iter()
-                .map(|event| format!("Plugin Hook · {event}"))
+                .map(|event| format!("V1 Plugin Hook · {event}"))
                 .chain(
                     OPENCODE_AUDITED_BUS_EVENTS
                         .iter()
-                        .map(|event| format!("Event Bus · {event}")),
+                        .map(|event| format!("V1 Event Bus · {event}")),
                 )
+                .chain(v2_events.clone())
                 .collect();
+            let mut subscribed_events: Vec<String> = strings(&[
+                "event（V1 宿主的 91 个总线事件）",
+                "dispose（有界排空已接收事件，不生成会话终态）",
+                "chat.message",
+                "permission.ask",
+                "command.execute.before",
+                "tool.execute.before",
+                "tool.execute.after",
+                "experimental.session.compacting",
+                "experimental.text.complete",
+            ]);
+            subscribed_events.extend(v2_events);
             AgentConnectorCapabilities {
                 contract_version: OPENCODE_CONTRACT_VERSION.to_string(),
                 audited_events,
-                subscribed_events: strings(&[
-                    "event（统一观察 91 个 SDK v1 + v2/host bus 事件）",
-                    "dispose（有界排空已接收事件，不生成会话终态）",
-                    "chat.message",
-                    "permission.ask",
-                    "command.execute.before",
-                    "tool.execute.before",
-                    "tool.execute.after",
-                    "experimental.session.compacting",
-                    "experimental.text.complete",
-                ]),
+                subscribed_events,
                 mapped_information: strings(&[
-                    "已盘点 21 个 Plugin Hook；注册 9 个只读安全项",
-                    "generic event 覆盖 91 个 SDK v1 + v2/host bus 事件；映射有会话归属的有界活动内容",
+                    "V1 注册 21 个已审计 Hook 中的 9 个只读项",
+                    "V1 event Hook 覆盖 91 个宿主总线事件；V2 在 setup 中订阅 25 个有明确语义的公共事件",
                     "session 状态、权限/提问、消息、命令/工具、计划、压缩与 session.next 生命周期",
                     "稳定事件中的 reasoning、命令、工具输入输出、错误正文与原始活动详情",
-                    "v2 单次 tool success/failure 保持可恢复；retry 重新激活；step.failed/session_failure 映射为终态失败",
+                    "单次工具失败保持可恢复；V2 execution.failed 终止本轮，表单与权限请求驱动等待状态",
                 ]),
                 privacy_exclusions: strings(&[
                     "不注册 config/tool/tool.definition/auth 等会修改配置、工具定义或认证行为的 Hook",

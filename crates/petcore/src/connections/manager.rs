@@ -27,7 +27,7 @@ pub(super) use self::{
     },
     opencode::{
         OPENCODE_AUDITED_BUS_EVENTS, OPENCODE_AUDITED_PLUGIN_HOOKS, OPENCODE_TASK_ACTIVITY_EVENTS,
-        OPENCODE_TASK_COMPLETION_EVENTS, OPENCODE_TASK_START_EVENTS,
+        OPENCODE_TASK_COMPLETION_EVENTS, OPENCODE_TASK_START_EVENTS, OPENCODE_V2_EVENTS,
     },
     pi::{
         PI_AUDITED_EVENTS, PI_TASK_ACTIVITY_EVENTS, PI_TASK_COMPLETION_EVENTS, PI_TASK_START_EVENTS,
@@ -4295,7 +4295,7 @@ mod tests {
                 opencode.audited_events.len(),
                 opencode.subscribed_events.len()
             ),
-            (112, 9)
+            (137, 34)
         );
         assert!(opencode
             .audited_events
