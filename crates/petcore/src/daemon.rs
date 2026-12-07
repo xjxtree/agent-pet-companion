@@ -804,11 +804,7 @@ pub fn request(
         &request_frame,
         Instant::now() + UDS_IO_DEADLINE,
     )?;
-    stream.shutdown(std::net::Shutdown::Write)?;
-    let response = read_unix_response_with_deadline(
-        &mut stream,
-        Instant::now() + client_response_timeout(method),
-    )?;
+    let response = finish_unix_request(&mut stream, client_response_timeout(method))?;
     let response: serde_json::Value = serde_json::from_slice(trim_ascii_bytes(&response))?;
     if let Some(error) = response.get("error") {
         return Err(PetCoreError::InvalidRequest(error.to_string()));
@@ -887,8 +883,20 @@ fn write_unix_nonblocking_until(
     Ok(())
 }
 
-fn read_unix_response_with_deadline(stream: &mut UnixStream, deadline: Instant) -> Result<Vec<u8>> {
-    read_unix_bounded_with_deadline(stream, deadline, UDS_MAX_FRAME_BYTES + 1)
+fn finish_unix_request(stream: &mut UnixStream, response_timeout: Duration) -> Result<Vec<u8>> {
+    // A fast server can reply and close before this half-close on macOS.
+    // Its buffered response is still readable.
+    match stream.shutdown(std::net::Shutdown::Write) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotConnected => {}
+        Err(error) => return Err(error.into()),
+    }
+
+    read_unix_bounded_with_deadline(
+        stream,
+        Instant::now() + response_timeout,
+        UDS_MAX_FRAME_BYTES + 1,
+    )
 }
 
 fn read_unix_bounded_with_deadline(
@@ -992,10 +1000,29 @@ fn trim_ascii_bytes(bytes: &[u8]) -> &[u8] {
 #[cfg(test)]
 mod tests {
     use super::{
-        client_response_timeout, UDS_CONNECTIONS_RESPONSE_DEADLINE,
+        client_response_timeout, finish_unix_request, UDS_CONNECTIONS_RESPONSE_DEADLINE,
         UDS_DIAGNOSTICS_RESPONSE_DEADLINE, UDS_IO_DEADLINE, UDS_PETPACK_RESPONSE_DEADLINE,
     };
+    use std::io::{Read, Write};
+    use std::os::unix::net::UnixStream;
     use std::time::Duration;
+
+    #[test]
+    fn client_reads_a_reply_after_the_peer_closes() {
+        let (mut client, mut peer) = UnixStream::pair().unwrap();
+        let request = b"{\"jsonrpc\":\"2.0\",\"id\":\"cli\",\"method\":\"health\"}\n";
+        client.write_all(request).unwrap();
+        let mut received = vec![0; request.len()];
+        peer.read_exact(&mut received).unwrap();
+        assert_eq!(received, request);
+
+        let response = b"{\"jsonrpc\":\"2.0\",\"id\":\"cli\",\"result\":{\"ok\":true}}\n";
+        peer.write_all(response).unwrap();
+        drop(peer);
+
+        let received = finish_unix_request(&mut client, UDS_IO_DEADLINE).unwrap();
+        assert_eq!(received, response);
+    }
 
     #[test]
     fn client_response_timeout_extends_only_bounded_long_operations() {
