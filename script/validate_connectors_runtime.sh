@@ -290,6 +290,67 @@ await plugin.dispose();
   assert_recent_event opencode failed sess_runtime_opencode_failed_step
   assert_recent_event opencode failed sess_runtime_opencode_failure_barrier
   assert_recent_event opencode start sess_runtime_opencode_steered
+
+  APC_HOME="$TMP_DIR/home" node --input-type=module - "$OPENCODE_MODULE" <<'JS'
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+const { default: plugin, AgentPetCompanion } = await import(pathToFileURL(process.argv[2]));
+assert.equal(plugin.server, AgentPetCompanion);
+const root = "sess_runtime_oc2";
+const child = "sess_runtime_oc2_child";
+const deleted = "sess_runtime_oc2_deleted_after_reload";
+let finished;
+const consumed = new Promise(resolve => { finished = resolve; });
+const cleanup = await plugin.setup({
+  session: { get: async ({ sessionID }) => {
+    assert.equal(sessionID, child);
+    return { id: child, parentID: root };
+  } },
+  event: { async *subscribe({ types, signal }) {
+    assert(!types.includes("session.text.delta"));
+    assert(!types.includes("session.instructions.updated"));
+    const events = [
+      ["session.created", { sessionID: root, title: "OpenCode V2" }],
+      ["session.inbox.enqueued", { sessionID: root, inboxID: "queued", item: { type: "user", payload: { text: "V2 admitted prompt" } } }],
+      ["session.inbox.enqueued", { sessionID: root, inboxID: "cancelled", item: { type: "user", payload: { text: "oc2-private-canary" } } }],
+      ["session.inbox.cancelled", { sessionID: root, inboxID: "cancelled" }],
+      ["session.inbox.delivered", { sessionID: root, inboxID: "cancelled" }],
+      ["session.inbox.delivered", { sessionID: root, inboxID: "queued" }],
+      ["session.execution.started", { sessionID: root }],
+      ["session.reasoning.ended", { sessionID: root, text: "V2 reasoning summary" }],
+      ["session.tool.input.started", { sessionID: root, id: "tool-1", name: "read" }],
+      ["session.tool.failed", { sessionID: root, id: "tool-1", native: { secret: "oc2-private-canary" } }],
+      ["form.created", { form: { sessionID: root, fields: [{ title: "oc2-private-canary" }] } }],
+      ["form.replied", { sessionID: root, answer: { key: "oc2-private-canary" } }],
+      ["session.text.ended", { sessionID: child, assistantMessageID: "nested", text: "oc2-private-canary" }],
+      ["form.created", { form: { sessionID: "global" } }],
+      ["session.text.ended", { sessionID: root, assistantMessageID: "final", text: "V2 visible reply" }],
+      ["session.execution.succeeded", { sessionID: root }],
+      ["session.execution.started", { sessionID: root }],
+      ["session.execution.failed", { sessionID: root, error: { message: "oc2-private-canary" } }],
+      ["session.deleted", { sessionID: deleted }],
+    ];
+    for (const [index, [type, data]] of events.entries()) {
+      if (signal.aborted) break;
+      assert(types.includes(type));
+      yield { id: "v2-event-" + index, type, data, metadata: { private: "oc2-private-canary" } };
+    }
+    finished();
+  } },
+});
+await consumed;
+await cleanup();
+JS
+  assert_recent_event opencode start 'V2 admitted prompt'
+  assert_recent_event opencode thinking 'V2 reasoning summary'
+  assert_recent_event opencode tool 'sess_runtime_oc2'
+  assert_recent_event opencode waiting 'sess_runtime_oc2'
+  assert_recent_event opencode start 'V2 visible reply'
+  assert_recent_event opencode done 'sess_runtime_oc2'
+  assert_recent_event opencode failed 'sess_runtime_oc2'
+  assert_recent_event opencode done 'sess_runtime_oc2_deleted_after_reload'
+  OC2_RECENT="$(APC_HOME="$TMP_DIR/home" "$ROOT_DIR/target/debug/petcore-cli" events recent --limit 80)"
+  [[ "$OC2_RECENT" != *oc2-private-canary* ]]
   OPENCODE_EVENTS="$(APC_HOME="$TMP_DIR/home" "$ROOT_DIR/target/debug/petcore-cli" events recent --limit 80)"
   EVENTS="$OPENCODE_EVENTS" python3 - <<'PY'
 import json

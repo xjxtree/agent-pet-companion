@@ -15,7 +15,7 @@ use std::path::Path;
 pub const CODEX_HOOKS_CONTRACT_VERSION: &str = "codex-hooks-2026-08-01-events-v9";
 pub const CLAUDE_HOOKS_CONTRACT_VERSION: &str = "claude-hooks-2026-08-01-events-v9";
 pub const PI_EXTENSION_CONTRACT_VERSION: &str = "pi-extension-0.80.10-events-v15";
-pub const OPENCODE_CONTRACT_VERSION: &str = "opencode-v1.18.4-events-v16";
+pub const OPENCODE_CONTRACT_VERSION: &str = "opencode-v2.4.5-events-v17";
 pub const DSH_PLUGIN_CONTRACT_VERSION: &str = "dsh-v0.1.0-rc.7-events-v3";
 const MAX_MESSAGE_BYTES: usize = 4_096;
 const MAX_IDENTITY_BYTES: usize = 256;

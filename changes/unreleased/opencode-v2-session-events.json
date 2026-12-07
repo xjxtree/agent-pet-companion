@@ -1,0 +1,7 @@
+{
+  "schema_version": "apc.changelog-fragment.v1",
+  "kind": "Added",
+  "scope": "connections",
+  "summary_en": "OpenCode 2 sessions now show prompts, tool activity, questions and execution results in the desktop pet. Connection checks verify the plugin in the V2 host.",
+  "summary_zh": "桌宠可显示 OpenCode 2 会话的提问、工具活动、待回答问题和执行结果；连接检查可验证 V2 宿主实际加载的插件。"
+}
