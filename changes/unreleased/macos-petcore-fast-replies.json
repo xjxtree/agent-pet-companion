@@ -1,0 +1,7 @@
+{
+  "schema_version": "apc.changelog-fragment.v1",
+  "kind": "Fixed",
+  "scope": "macos",
+  "summary_en": "Keep macOS Agent hooks and CLI calls from dropping a PetCore reply when the local connection closes immediately after responding.",
+  "summary_zh": "修复 macOS 上 PetCore 返回结果后立即关闭本地连接时，Agent 钩子和命令行客户端可能丢弃回复的问题。"
+}
