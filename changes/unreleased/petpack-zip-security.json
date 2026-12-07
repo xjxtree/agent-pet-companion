@@ -1,7 +1,0 @@
-{
-  "schema_version": "apc.changelog-fragment.v1",
-  "kind": "Security",
-  "scope": "petpack",
-  "summary_en": "Update the ZIP library used to open and export petpacks to include upstream parsing fixes.",
-  "summary_zh": "更新用于打开和导出宠物包的 ZIP 库，纳入上游解析安全修复。"
-}

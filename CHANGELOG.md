@@ -14,6 +14,25 @@ Keep each user-visible change in its own bullet. Write the English text first, t
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-12-07
+
+### Added / 新增
+
+<!-- apc-fragment:agent-connections-native-refresh -->
+- Recheck all five Agent connections with Command-R or by pulling down on the connections page on macOS 27.
+
+  在「Agent 连接」页按 ⌘R 可重新检查五个连接，macOS 27 也支持在页顶下拉检查。
+<!-- apc-fragment:opencode-v2-session-events -->
+- OpenCode 2 sessions now show prompts, tool activity, questions and execution results in the desktop pet. Connection checks verify the plugin in the V2 host.
+
+  桌宠可显示 OpenCode 2 会话的提问、工具活动、待回答问题和执行结果；连接检查可验证 V2 宿主实际加载的插件。
+
+### Security / 安全
+
+<!-- apc-fragment:petpack-zip-security -->
+- Update the ZIP library used to open and export petpacks to include upstream parsing fixes.
+
+  更新用于打开和导出宠物包的 ZIP 库，纳入上游解析安全修复。
 ## [0.5.7] - 2026-09-17
 
 ### Fixed / 修复
