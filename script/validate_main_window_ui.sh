@@ -149,6 +149,7 @@ let supportedMainWindowTitles: Set<String> = [
     "服务与诊断", "Service & Diagnostics",
 ]
 let controlCenterWindowIdentifier = "dev.agentpet.companion.control-center"
+let supportedMinimumSize = CGSize(width: 760, height: 520)
 func isControlCenterWindow(_ window: AXUIElement) -> Bool {
     string(window, kAXIdentifierAttribute) == controlCenterWindowIdentifier
         || supportedMainWindowTitles.contains(string(window, kAXTitleAttribute))
@@ -172,7 +173,8 @@ func controlCenterIsVisiblyPresented() -> Bool {
         }
         let width = (bounds["Width"] as? NSNumber)?.doubleValue ?? 0
         let height = (bounds["Height"] as? NSNumber)?.doubleValue ?? 0
-        return width >= 800 && height >= 500
+        return width >= supportedMinimumSize.width
+            && height >= supportedMinimumSize.height
     }
 }
 
@@ -271,7 +273,6 @@ guard let mainSize = size(mainWindow, kAXSizeAttribute) else {
     fputs("main window UI validation failed: main window has no AX size\n", stderr)
     exit(1)
 }
-let supportedMinimumSize = CGSize(width: 760, height: 520)
 if mainSize.width < supportedMinimumSize.width
     || mainSize.height < supportedMinimumSize.height {
     fputs("main window UI validation failed: main window is below the supported minimum size: \(mainSize.width)x\(mainSize.height)\n", stderr)
@@ -422,13 +423,28 @@ requireIdentifier(
 )
 requireAny(["宠物库", "Pet Library"], "library heading")
 
-guard let compactPage = nodes.first(where: {
-    $0.identifier == "pet-library.page"
-}), let compactPageFrame = compactPage.frame,
-compactPageFrame.width > 0,
-compactPageFrame.width <= supportedMinimumSize.width + 1 else {
-    fputs("main window UI validation failed: library did not resolve inside the supported minimum width\n", stderr)
+guard let compactWindowOrigin = point(mainWindow, kAXPositionAttribute) else {
+    fputs("main window UI validation failed: supported minimum window has no AX position\n", stderr)
     exit(1)
+}
+let compactWindowFrame = CGRect(origin: compactWindowOrigin, size: compactSize)
+
+// macOS can include an out-of-window overlay scrollbar in the AX scroll
+// area's frame. Measure the library's content against both window edges.
+for identifier in [
+    "product.pet-library.page-header",
+    "pet-library.hero",
+    "product.pet-library.featured.pet-preview-stage",
+    "pet-library.hero.action-picker",
+] {
+    let reportedFrame = nodes.first { $0.identifier == identifier }?.frame
+    guard let frame = reportedFrame, frame.width > 0, frame.height > 0,
+          frame.minX >= compactWindowFrame.minX - 1,
+          frame.maxX <= compactWindowFrame.maxX + 1 else {
+        let observed = reportedFrame.map(String.init(describing:)) ?? "missing"
+        fputs("main window UI validation failed: \(identifier) frame \(observed) does not fit inside the supported minimum window \(compactWindowFrame)\n", stderr)
+        exit(1)
+    }
 }
 
 setMainWindowSize(
