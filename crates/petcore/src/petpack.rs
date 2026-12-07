@@ -3436,7 +3436,7 @@ fn extract_runtime_frames_from_zip(
         if entry.is_dir() {
             continue;
         }
-        let entry_name = entry.name().replace('\\', "/");
+        let entry_name = entry.name()?.replace('\\', "/");
         if !entry_name.to_ascii_lowercase().ends_with(".png") {
             continue;
         }
@@ -4468,17 +4468,18 @@ fn unzip_petpack(source_path: &Path, output_dir: &Path) -> Result<()> {
     let mut normalized_entries = BTreeSet::new();
     for index in 0..archive.len() {
         let mut file = archive.by_index(index)?;
-        if file.name().contains('\\') {
+        let entry_name = file.name()?;
+        if entry_name.contains('\\') {
             return Err(PetCoreError::Validation(format!(
                 "petpack entry {} must use canonical forward-slash paths",
-                file.name()
+                entry_name
             )));
         }
         let entry_size = file.size();
         if entry_size > MAX_PETPACK_ENTRY_BYTES {
             return Err(PetCoreError::Validation(format!(
                 "petpack entry {} is too large",
-                file.name()
+                entry_name
             )));
         }
         total_uncompressed_bytes = total_uncompressed_bytes
@@ -4501,7 +4502,7 @@ fn unzip_petpack(source_path: &Path, output_dir: &Path) -> Result<()> {
         if !normalized_entries.insert(normalized) {
             return Err(PetCoreError::Validation(format!(
                 "petpack contains duplicate logical path {}",
-                file.name()
+                entry_name
             )));
         }
         let output_path = output_dir.join(enclosed);

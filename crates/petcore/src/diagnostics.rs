@@ -2330,7 +2330,14 @@ mod tests {
         let file = File::open(&exported.path).unwrap();
         let mut archive = zip::ZipArchive::new(file).unwrap();
         let names = (0..archive.len())
-            .map(|index| archive.by_index(index).unwrap().name().to_string())
+            .map(|index| {
+                archive
+                    .by_index(index)
+                    .unwrap()
+                    .name()
+                    .unwrap()
+                    .into_owned()
+            })
             .collect::<Vec<_>>();
         assert!(names.contains(&format!("{DIAGNOSTIC_ARCHIVE_ROOT}/manifest.json")));
         assert!(names.contains(&format!("{DIAGNOSTIC_ARCHIVE_ROOT}/environment.json")));
