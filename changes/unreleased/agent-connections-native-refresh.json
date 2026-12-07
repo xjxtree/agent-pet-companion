@@ -1,0 +1,7 @@
+{
+  "schema_version": "apc.changelog-fragment.v1",
+  "kind": "Added",
+  "scope": "connections",
+  "summary_en": "Recheck all five Agent connections with Command-R or by pulling down on the connections page on macOS 27.",
+  "summary_zh": "在「Agent 连接」页按 ⌘R 可重新检查五个连接，macOS 27 也支持在页顶下拉检查。"
+}

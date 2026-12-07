@@ -233,14 +233,14 @@ expected_contracts = {
     "codex": "codex-hooks-2026-08-01-events-v9",
     "claude_code": "claude-hooks-2026-08-01-events-v9",
     "pi": "pi-extension-0.80.10-events-v15",
-    "opencode": "opencode-v1.18.4-events-v16",
+    "opencode": "opencode-v2.4.5-events-v17",
     "dsh": "dsh-v0.1.0-rc.7-events-v3",
 }
 expected_capability_counts = {
     "codex": (80, 11),
     "claude_code": (30, 27),
     "pi": (33, 33),
-    "opencode": (112, 9),
+    "opencode": (137, 34),
     "dsh": (5, 4),
 }
 for source, expected in expected_contracts.items():
@@ -306,7 +306,7 @@ contracts = {
     "codex": "codex-hooks-2026-08-01-events-v9",
     "claude_code": "claude-hooks-2026-08-01-events-v9",
     "pi": "pi-extension-0.80.10-events-v15",
-    "opencode": "opencode-v1.18.4-events-v16",
+    "opencode": "opencode-v2.4.5-events-v17",
     "dsh": "dsh-v0.1.0-rc.7-events-v3",
 }
 task_events = {

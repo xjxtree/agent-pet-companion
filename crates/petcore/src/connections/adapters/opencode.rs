@@ -1,7 +1,20 @@
 use std::time::Duration;
 
-pub(crate) const OPENCODE_PLUGIN_TEMPLATE: &str =
-    include_str!("../../../../../plugins/opencode/agent-pet-companion.js.tpl");
+pub(crate) const OPENCODE_PLUGIN_TEMPLATE: &str = concat!(
+    include_str!("../../../../../plugins/opencode/agent-pet-companion.js.tpl"),
+    "\nconst v2Events = ",
+    include_str!("../../../../../plugins/opencode/v2-events.json"),
+    ";\n",
+    include_str!("../../../../../plugins/opencode/v2.js.tpl")
+);
+
+pub(crate) static OPENCODE_V2_EVENTS: std::sync::LazyLock<Vec<&'static str>> =
+    std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!(
+            "../../../../../plugins/opencode/v2-events.json"
+        ))
+        .expect("valid bundled OpenCode V2 event inventory")
+    });
 
 pub(crate) const OPENCODE_NATIVE_PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -166,7 +179,7 @@ pub(super) fn check_opencode_server(run_runtime_smoke: bool) -> ConnectionCheckI
             CheckCode::HostServer,
             "OpenCode Server",
             CheckStatus::NotRequired,
-            "独立本地 TUI 不要求额外 Server；但 attach/run --attach 的事件发生在目标 Server 侧，必须由该 Server 加载 Plugin，本地 canary 不能外推。设置 APC_VALIDATE_REAL_OPENCODE_SERVER=1 仅探测本机新建 Server 的 /global/health",
+            "独立本地 TUI 不要求额外 Server；但 attach/run --attach 的事件发生在目标 Server 侧，必须由该 Server 加载 Plugin，本地 canary 不能外推。设置 APC_VALIDATE_REAL_OPENCODE_SERVER=1 可探测本机新建的 Server",
             Some(RecoveryAction::Recheck),
         );
     }
@@ -184,6 +197,31 @@ pub fn probe_opencode_server() -> ConnectionCheckItem {
             Some(RecoveryAction::Recheck),
         );
     };
+
+    // V2 serves its typed API over a private standalone server.
+    let v2 = run_bounded(ProcessSpec::new(
+        &opencode,
+        ["api", "server.info", "--standalone"],
+        OPENCODE_NATIVE_PROBE_TIMEOUT,
+    ));
+    if v2.is_ok_and(|output| {
+        output.status.success()
+            && !output.timed_out
+            && serde_json::from_slice::<Value>(&output.stdout).is_ok_and(|info| {
+                info["pid"].as_u64().is_some_and(|pid| pid > 0)
+                    && info["version"]
+                        .as_str()
+                        .is_some_and(|version| !version.is_empty())
+            })
+    }) {
+        return ConnectionCheckItem::new(
+            CheckCode::HostServer,
+            "OpenCode Server",
+            CheckStatus::Ok,
+            "runtime_verified: OpenCode V2 独立 Server 已通过 server.info 响应",
+            Some(RecoveryAction::Recheck),
+        );
+    }
 
     let port = 42_000 + (std::process::id() % 1_000);
     let script = r#"set -eu
@@ -303,6 +341,38 @@ pub(super) fn check_opencode_plugin_runtime(
             && !output.timed_out
             && opencode_debug_reports_plugin(&output.stdout, &plugin)
     });
+    // V2 removed "debug info". Its private "debug agents" server waits for
+    // plugin setup. Only the module at the expected URL can emit this fresh
+    // probe, even if another config directory has a copy of our connector.
+    if !host_reports_plugin && output.as_ref().is_ok_and(|output| !output.timed_out) {
+        if let Ok(expected_path) = plugin.canonicalize() {
+            let v2_probe_id = format!("apc-probe-{}", uuid::Uuid::now_v7().hyphenated());
+            let v2 = run_bounded(
+                ProcessSpec::new(
+                    &opencode,
+                    ["debug", "agents", "--standalone"],
+                    OPENCODE_NATIVE_PROBE_TIMEOUT,
+                )
+                .with_env("APC_HOME", &paths.home)
+                .with_env("APC_CONNECTOR_PROBE", "1")
+                .with_env("APC_CONNECTOR_PROBE_ID", &v2_probe_id)
+                .with_env("APC_OPENCODE_PROBE_PATH", expected_path)
+                .with_current_dir(probe_cwd)
+                .with_output_limits(0, 0),
+            );
+            if v2.is_ok_and(|output| output.status.success() && !output.timed_out)
+                && wait_for_connector_probe_session(paths, AgentSource::Opencode, &v2_probe_id)
+            {
+                return ConnectionCheckItem::new(
+                    CheckCode::HostRuntime,
+                    label,
+                    CheckStatus::Ok,
+                    "OpenCode V2 已从受管路径加载 Plugin，独立宿主已回传本次检查的 connector.probe",
+                    Some(RecoveryAction::Recheck),
+                );
+            }
+        }
+    }
     let event_seen =
         output.is_ok() && wait_for_connector_probe_session(paths, AgentSource::Opencode, &probe_id);
     ConnectionCheckItem::new(
@@ -329,7 +399,7 @@ pub(super) fn check_opencode_plugin_runtime(
         } else if let Ok(output) = output.as_ref() {
             if !output.status.success() {
                 format!(
-                    "opencode debug info 未正常退出（exit={:?}）；未把本地通道或旧回执误判为 Plugin 已加载",
+                    "OpenCode 未能确认受管插件：V1 debug info 退出状态 {:?}，V2 独立宿主未通过路径和回执检查",
                     output.status.code()
                 )
             } else {
