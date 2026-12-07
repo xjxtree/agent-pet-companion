@@ -27,6 +27,13 @@ Keep each user-visible change in its own bullet. Write the English text first, t
 
   桌宠可显示 OpenCode 2 会话的提问、工具活动、待回答问题和执行结果；连接检查可验证 V2 宿主实际加载的插件。
 
+### Fixed / 修复
+
+<!-- apc-fragment:macos-petcore-fast-replies -->
+- Keep macOS Agent hooks and CLI calls from dropping a PetCore reply when the local connection closes immediately after responding.
+
+  修复 macOS 上 PetCore 返回结果后立即关闭本地连接时，Agent 钩子和命令行客户端可能丢弃回复的问题。
+
 ### Security / 安全
 
 <!-- apc-fragment:petpack-zip-security -->
